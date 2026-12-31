@@ -1,0 +1,217 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidStringList(listVal, maxItems, maxItemLen) {
+      return listVal is list &&
+             listVal.size() <= maxItems &&
+             (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= maxItemLen));
+    }
+
+    // --- Entity Validators ---
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.artistHandle is string && data.artistHandle.size() >= 1 && data.artistHandle.size() <= 40 &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 240)) &&
+             (!('favoriteGenres' in data) || isValidStringList(data.favoriteGenres, 10, 32)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTrack(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.artistName is string && data.artistName.size() >= 1 && data.artistName.size() <= 80 &&
+             data.albumTitle is string && data.albumTitle.size() >= 1 && data.albumTitle.size() <= 100 &&
+             data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 40 &&
+             (!('mood' in data) || (data.mood is string && data.mood.size() <= 60)) &&
+             data.durationSec is int && data.durationSec >= 10 && data.durationSec <= 900 &&
+             data.bpm is int && data.bpm >= 50 && data.bpm <= 220 &&
+             data.musicalKey is string && data.musicalKey.size() >= 1 && data.musicalKey.size() <= 16 &&
+             data.synthStyle is string && data.synthStyle.size() >= 1 && data.synthStyle.size() <= 32 &&
+             (!('chords' in data) || isValidStringList(data.chords, 12, 16)) &&
+             data.sourceType in ['upload', 'ai_studio'] &&
+             (!('localUri' in data) || (data.localUri is string && data.localUri.size() <= 1000)) &&
+             data.artworkKey is string && data.artworkKey.size() >= 1 && data.artworkKey.size() <= 40 &&
+             (!('lyrics' in data) || isValidStringList(data.lyrics, 80, 220)) &&
+             data.favorite is bool &&
+             data.published is bool &&
+             (!('publicTrackId' in data) || (data.publicTrackId is string && data.publicTrackId.size() <= 128)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPublicTrack(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.visibility == 'public' &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.artistName is string && data.artistName.size() >= 1 && data.artistName.size() <= 80 &&
+             data.albumTitle is string && data.albumTitle.size() >= 1 && data.albumTitle.size() <= 100 &&
+             data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 40 &&
+             (!('mood' in data) || (data.mood is string && data.mood.size() <= 60)) &&
+             data.durationSec is int && data.durationSec >= 10 && data.durationSec <= 900 &&
+             data.bpm is int && data.bpm >= 50 && data.bpm <= 220 &&
+             data.musicalKey is string && data.musicalKey.size() >= 1 && data.musicalKey.size() <= 16 &&
+             data.synthStyle is string && data.synthStyle.size() >= 1 && data.synthStyle.size() <= 32 &&
+             (!('chords' in data) || isValidStringList(data.chords, 12, 16)) &&
+             data.sourceType in ['upload', 'ai_studio'] &&
+             data.artworkKey is string && data.artworkKey.size() >= 1 && data.artworkKey.size() <= 40 &&
+             (!('lyrics' in data) || isValidStringList(data.lyrics, 80, 220)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPlaylist(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 240)) &&
+             data.artworkKey is string && data.artworkKey.size() >= 1 && data.artworkKey.size() <= 40 &&
+             isValidStringList(data.trackIds, 100, 128) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLikedTrack(data, userId, trackId) {
+      return data.userId is string && data.userId == userId &&
+             data.trackId is string && data.trackId == trackId &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- Collection Rules ---
+
+    // Owner-isolated user profiles
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'artistHandle', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'artistHandle', 'bio', 'favoriteGenres', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'artistHandle', 'bio', 'favoriteGenres', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Owner-isolated uploaded & AI-generated tracks
+      match /tracks/{trackId} {
+        allow get: if isValidId(trackId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(trackId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'artistName', 'albumTitle', 'genre', 'durationSec', 'bpm', 'musicalKey', 'synthStyle', 'sourceType', 'artworkKey', 'favorite', 'published', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'artistName', 'albumTitle', 'genre', 'mood', 'durationSec', 'bpm', 'musicalKey', 'synthStyle', 'chords', 'sourceType', 'localUri', 'artworkKey', 'lyrics', 'favorite', 'published', 'publicTrackId', 'createdAt', 'updatedAt']) &&
+                         isValidTrack(incoming(), userId);
+
+        allow update: if isValidId(trackId) &&
+                         isOwner(userId) &&
+                         isValidTrack(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().sourceType == existing().sourceType &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'artistName', 'albumTitle', 'genre', 'mood', 'artworkKey', 'lyrics', 'favorite', 'published', 'publicTrackId', 'updatedAt']);
+
+        allow delete: if isValidId(trackId) && isOwner(userId);
+      }
+
+      // Owner-isolated playlists
+      match /playlists/{playlistId} {
+        allow get: if isValidId(playlistId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(playlistId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'artworkKey', 'trackIds', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'description', 'artworkKey', 'trackIds', 'createdAt', 'updatedAt']) &&
+                         isValidPlaylist(incoming(), userId);
+
+        allow update: if isValidId(playlistId) &&
+                         isOwner(userId) &&
+                         isValidPlaylist(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'artworkKey', 'trackIds', 'updatedAt']);
+
+        allow delete: if isValidId(playlistId) && isOwner(userId);
+      }
+
+      // Owner-isolated likes for catalog & community tracks
+      match /likes/{trackId} {
+        allow get: if isValidId(trackId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(trackId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'trackId', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'trackId', 'createdAt']) &&
+                         isValidLikedTrack(incoming(), userId, trackId);
+
+        allow update: if false;
+        allow delete: if isValidId(trackId) && isOwner(userId);
+      }
+    }
+
+    // Community-shared public tracks (no PII; owner-only mutations)
+    match /public_tracks/{trackId} {
+      allow get: if isValidId(trackId) && isSignedIn() && existing().visibility == 'public';
+      allow list: if isSignedIn() && existing().visibility == 'public';
+
+      allow create: if isValidId(trackId) &&
+                       isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'visibility', 'title', 'artistName', 'albumTitle', 'genre', 'durationSec', 'bpm', 'musicalKey', 'synthStyle', 'sourceType', 'artworkKey', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'visibility', 'title', 'artistName', 'albumTitle', 'genre', 'mood', 'durationSec', 'bpm', 'musicalKey', 'synthStyle', 'chords', 'sourceType', 'artworkKey', 'lyrics', 'createdAt', 'updatedAt']) &&
+                       isValidPublicTrack(incoming());
+
+      allow update: if isValidId(trackId) &&
+                       isSignedIn() &&
+                       isValidPublicTrack(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().sourceType == existing().sourceType &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'artistName', 'albumTitle', 'genre', 'mood', 'artworkKey', 'lyrics', 'updatedAt']);
+
+      allow delete: if isValidId(trackId) && isSignedIn() && existing().userId == request.auth.uid;
+    }
+  }
+}

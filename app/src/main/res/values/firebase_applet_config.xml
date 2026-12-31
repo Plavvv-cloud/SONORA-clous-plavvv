@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-sonora-f2520264-8f06-4ada-9d17-2dc5911d377e</string>
+    <string name="recaptcha_site_key" translatable="false">6LdpN1UuAAAAAIpRZ_r3SABeDIrSrh7vPeJbOqBS</string>
+</resources>

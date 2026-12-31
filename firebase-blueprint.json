@@ -1,0 +1,120 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated listener and creator profile stored privately per user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Listener or artist display name." },
+        "artistHandle": { "type": "string", "description": "Public handle without spaces." },
+        "bio": { "type": "string", "description": "Optional artist or listener bio." },
+        "favoriteGenres": { "type": "array", "description": "Up to 10 preferred music genres." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "displayName", "artistHandle", "createdAt", "updatedAt"]
+    },
+    "Track": {
+      "title": "Track",
+      "description": "User-uploaded audio track or AI-generated song stored in user library.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of creator/uploader." },
+        "title": { "type": "string", "description": "Track title." },
+        "artistName": { "type": "string", "description": "Artist name." },
+        "albumTitle": { "type": "string", "description": "Album or single collection name." },
+        "genre": { "type": "string", "description": "Primary genre." },
+        "mood": { "type": "string", "description": "Mood descriptor." },
+        "durationSec": { "type": "integer", "description": "Duration in seconds (10 to 900)." },
+        "bpm": { "type": "integer", "description": "Tempo in BPM (50 to 220)." },
+        "musicalKey": { "type": "string", "description": "Root musical key (e.g., Am, F#m, C)." },
+        "synthStyle": { "type": "string", "description": "Synthesis preset style." },
+        "chords": { "type": "array", "description": "Up to 12 chord symbols for synthesis." },
+        "sourceType": { "type": "string", "enum": ["upload", "ai_studio"], "description": "How the track was added." },
+        "localUri": { "type": "string", "description": "Optional Android content URI for uploaded audio." },
+        "artworkKey": { "type": "string", "description": "Key selecting bundled artwork or generated visual theme." },
+        "lyrics": { "type": "array", "description": "Up to 80 formatted LRC lyric lines (mm:ss|text)." },
+        "favorite": { "type": "boolean", "description": "Whether liked by owner." },
+        "published": { "type": "boolean", "description": "Whether also published to public_tracks." },
+        "publicTrackId": { "type": "string", "description": "Optional ID of mirrored public track document." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "title", "artistName", "albumTitle", "genre", "durationSec", "bpm", "musicalKey", "synthStyle", "sourceType", "artworkKey", "favorite", "published", "createdAt", "updatedAt"]
+    },
+    "PublicTrack": {
+      "title": "PublicTrack",
+      "description": "Community-shared free music track without PII so all signed-in users can discover and stream it.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Creator Firebase Auth UID." },
+        "visibility": { "type": "string", "enum": ["public"], "description": "Explicit visibility flag matching query filter." },
+        "title": { "type": "string", "description": "Track title." },
+        "artistName": { "type": "string", "description": "Public artist name." },
+        "albumTitle": { "type": "string", "description": "Album or single name." },
+        "genre": { "type": "string", "description": "Primary genre." },
+        "mood": { "type": "string", "description": "Mood descriptor." },
+        "durationSec": { "type": "integer", "description": "Duration in seconds." },
+        "bpm": { "type": "integer", "description": "Tempo in BPM." },
+        "musicalKey": { "type": "string", "description": "Musical key." },
+        "synthStyle": { "type": "string", "description": "Synthesis preset." },
+        "chords": { "type": "array", "description": "Up to 12 chord symbols." },
+        "sourceType": { "type": "string", "enum": ["upload", "ai_studio"], "description": "Origin type." },
+        "artworkKey": { "type": "string", "description": "Artwork theme key." },
+        "lyrics": { "type": "array", "description": "Up to 80 LRC lyric lines." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "visibility", "title", "artistName", "albumTitle", "genre", "durationSec", "bpm", "musicalKey", "synthStyle", "sourceType", "artworkKey", "createdAt", "updatedAt"]
+    },
+    "Playlist": {
+      "title": "Playlist",
+      "description": "User-authored playlist referencing catalog, user, or public track IDs.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID." },
+        "name": { "type": "string", "description": "Playlist name." },
+        "description": { "type": "string", "description": "Optional playlist description." },
+        "artworkKey": { "type": "string", "description": "Cover artwork key." },
+        "trackIds": { "type": "array", "description": "Up to 100 track IDs in playlist order." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "name", "artworkKey", "trackIds", "createdAt", "updatedAt"]
+    },
+    "LikedTrack": {
+      "title": "LikedTrack",
+      "description": "Per-user marker for liked catalog or community tracks.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID." },
+        "trackId": { "type": "string", "description": "Liked track ID." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "trackId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated listener/artist profile."
+    },
+    "/users/{userId}/tracks/{trackId}": {
+      "schema": { "$ref": "#/entities/Track" },
+      "description": "Owner-isolated uploaded and AI-generated tracks."
+    },
+    "/users/{userId}/playlists/{playlistId}": {
+      "schema": { "$ref": "#/entities/Playlist" },
+      "description": "Owner-isolated custom playlists."
+    },
+    "/users/{userId}/likes/{trackId}": {
+      "schema": { "$ref": "#/entities/LikedTrack" },
+      "description": "Owner-isolated liked track IDs."
+    },
+    "/public_tracks/{trackId}": {
+      "schema": { "$ref": "#/entities/PublicTrack" },
+      "description": "Community-shared free music catalog (PII-free, owner-mutable)."
+    }
+  }
+}

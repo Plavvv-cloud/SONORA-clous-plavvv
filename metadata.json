@@ -1,0 +1,6 @@
+{
+  "name": "Sonora",
+  "description": "Free, ad-free music streaming, artist discovery, playlists, synchronized lyrics, uploads, and AI music studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
